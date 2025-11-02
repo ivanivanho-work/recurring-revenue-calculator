@@ -1,0 +1,357 @@
+import React, { useState, useMemo } from 'react';
+import { Target, DollarSign, Plus, Trash2, BarChart, TrendingUp, TrendingDown, CheckCircle, XCircle } from 'lucide-react';
+
+// Main Application Component
+export default function App() {
+  // State for the target annual income
+  const [targetAnnualIncome, setTargetAnnualIncome] = useState(50000);
+  
+  // State for the list of investment portfolios
+  const [portfolios, setPortfolios] = useState([
+    { id: crypto.randomUUID(), name: 'S&P 500 Index Fund', amount: 150000, apr: 8 },
+    { id: crypto.randomUUID(), name: 'High-Yield Savings', amount: 50000, apr: 4.5 },
+  ]);
+
+  /**
+   * Parses a formatted number string (e.g., "120,000") into a number.
+   * @param {string} value - The string value from an input
+   * @returns {number} - The parsed number (0 if invalid)
+   */
+  const parseNumberInput = (value) => {
+    if (typeof value !== 'string' || value === '') return 0;
+    // Remove all commas
+    const numericString = value.replace(/,/g, '');
+    if (numericString === '.') return 0;
+    const number = parseFloat(numericString);
+    return isNaN(number) ? 0 : number;
+  };
+
+  /**
+   * Formats a number into a string with commas.
+   * @param {number} value - The number from state
+   * @returns {string} - The formatted string
+   */
+  const formatNumberInput = (value) => {
+    if (value === null || value === undefined || isNaN(value)) return '';
+    // This will correctly format 0 to "0" and 120000 to "120,000"
+    return value.toLocaleString('en-US');
+  };
+
+  /**
+   * Handles changes to any field within a specific portfolio item
+   * @param {string} id - The ID of the portfolio to update
+   * @param {string} field - The name of the field to update (e.g., 'name', 'amount', 'apr')
+   * @param {string | number} value - The new value
+   */
+  const handlePortfolioChange = (id, field, value) => {
+    // For numeric fields, parse the value, ensuring it's not negative
+    const processedValue = (field === 'amount' || field === 'apr') 
+      ? Math.max(0, parseNumberInput(value) || 0) // Use new parser
+      : value;
+
+    setPortfolios(prevPortfolios =>
+      prevPortfolios.map(p =>
+        p.id === id ? { ...p, [field]: processedValue } : p
+      )
+    );
+  };
+
+  /**
+   * Adds a new, empty portfolio to the list
+   */
+  const addPortfolio = () => {
+    setPortfolios([
+      ...portfolios,
+      { id: crypto.randomUUID(), name: 'New Portfolio', amount: 0, apr: 5 },
+    ]);
+  };
+
+  /**
+   * Removes a portfolio from the list by its ID
+   * @param {string} id - The ID of the portfolio to remove
+   */
+  const removePortfolio = (id) => {
+    setPortfolios(prevPortfolios => prevPortfolios.filter(p => p.id !== id));
+  };
+
+  // --- Calculations ---
+
+  // Use useMemo to re-calculate totals only when portfolios change
+  const totals = useMemo(() => {
+    const totalInvested = portfolios.reduce((sum, p) => sum + p.amount, 0);
+    const totalAnnualIncome = portfolios.reduce((sum, p) => sum + (p.amount * p.apr / 100), 0);
+    return { totalInvested, totalAnnualIncome };
+  }, [portfolios]);
+
+  const { totalInvested, totalAnnualIncome } = totals;
+
+  // Calculate progress towards the goal
+  const goalProgress = targetAnnualIncome > 0 
+    ? (totalAnnualIncome / targetAnnualIncome) * 100 
+    : 0;
+    
+  // Calculate the difference (surplus or deficit)
+  const incomeDifference = totalAnnualIncome - targetAnnualIncome;
+
+  // --- Helper Functions ---
+
+  /**
+   * Formats a number as USD currency
+   * @param {number} value - The number to format
+   * @returns {string} - The formatted currency string
+   */
+  const formatCurrency = (value) => {
+    return value.toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 0,
+    });
+  };
+
+  /**
+   * Formats a number as USD currency with cents
+   * @param {number} value - The number to format
+   * @returns {string} - The formatted currency string
+   */
+  const formatCurrencyWithCents = (value) => {
+    return value.toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-white p-4 sm:p-8 font-inter">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <header className="text-center mb-8 sm:mb-12">
+          <h1 className="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-300">
+            Investment Scenario Calculator
+          </h1>
+          <p className="text-lg text-gray-400 mt-2">
+            Plan your sustainable recurring income stream.
+          </p>
+        </header>
+
+        {/* Main Content Grid */}
+        <div className="flex flex-col lg:flex-row gap-8">
+          
+          {/* Left Column: Inputs */}
+          <div className="lg:w-3/5 space-y-6">
+            
+            {/* Target Goal Card */}
+            <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+              <h2 className="text-xl font-semibold mb-4 flex items-center text-blue-300">
+                <Target className="w-6 h-6 mr-2" />
+                Set Your Target Goal
+              </h2>
+              <label htmlFor="targetIncome" className="block text-sm font-medium text-gray-300 mb-2">
+                Target Annual Income
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="w-5 h-5 text-gray-400" />
+                </div>
+                <input
+                  type="text" // Changed from "number"
+                  id="targetIncome"
+                  value={formatNumberInput(targetAnnualIncome)} // Use formatter
+                  onChange={(e) => setTargetAnnualIncome(Math.max(0, parseNumberInput(e.target.value) || 0))} // Use parser
+                  className="w-full bg-gray-700 border border-gray-600 rounded-lg pl-10 pr-4 py-2 text-white placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="e.g., 50,000" // Updated placeholder
+                  min="0"
+                />
+              </div>
+            </div>
+
+            {/* Portfolios Card */}
+            <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold flex items-center text-teal-300">
+                  <BarChart className="w-6 h-6 mr-2" />
+                  Investment Portfolios
+                </h2>
+                <button
+                  onClick={addPortfolio}
+                  className="flex items-center bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200"
+                >
+                  <Plus className="w-5 h-5 mr-1" />
+                  Add
+                </button>
+              </div>
+
+              {/* Portfolios List */}
+              <div className="space-y-4">
+                {portfolios.length === 0 && (
+                  <p className="text-gray-400 text-center py-4">
+                    Click "Add" to start building your portfolio.
+                  </p>
+                )}
+                {portfolios.map(p => (
+                  <PortfolioItem
+                    key={p.id}
+                    portfolio={p}
+                    onChange={handlePortfolioChange}
+                    onRemove={removePortfolio}
+                    formatNumberInput={formatNumberInput} // Pass the function as a prop
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Summary (Sticky) */}
+          <div className="lg:w-2/5">
+            <div className="sticky top-8 bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+              <h2 className="text-xl font-semibold mb-6 text-center text-gray-200">
+                Scenario Summary
+              </h2>
+
+              {/* KPIs */}
+              <div className="space-y-4 mb-6">
+                <KpiCard
+                  title="Total Invested"
+                  value={formatCurrency(totalInvested)}
+                  icon={<DollarSign className="w-6 h-6 text-blue-400" />}
+                />
+                <KpiCard
+                  title="Total Est. Annual Income"
+                  value={formatCurrencyWithCents(totalAnnualIncome)}
+                  icon={<TrendingUp className="w-6 h-6 text-green-400" />}
+                />
+              </div>
+
+              {/* Goal Progress */}
+              <div className="mb-6">
+                <h3 className="text-lg font-medium text-gray-300 mb-3">Goal Progress</h3>
+                <div className="flex justify-between text-sm text-gray-400 mb-1">
+                  <span>{formatCurrencyWithCents(totalAnnualIncome)}</span>
+                  <span>Target: {formatCurrency(targetAnnualIncome)}</span>
+                </div>
+                <div className="w-full bg-gray-700 rounded-full h-2.5">
+                  <div
+                    className="bg-gradient-to-r from-blue-500 to-teal-400 h-2.5 rounded-full"
+                    style={{ width: `${Math.min(goalProgress, 100)}%` }}
+                  ></div>
+                </div>
+                <p className="text-right text-lg font-semibold text-white mt-2">
+                  {goalProgress.toFixed(1)}%
+                </p>
+              </div>
+
+              {/* Surplus / Deficit */}
+              <div>
+                {incomeDifference >= 0 ? (
+                  <div className="bg-green-800/50 border border-green-600 text-green-300 p-4 rounded-lg flex items-center">
+                    <CheckCircle className="w-10 h-10 mr-3" />
+                    <div>
+                      <p className="font-semibold text-lg">Goal Achieved!</p>
+                      <p>You have an estimated surplus of <span className="font-bold">{formatCurrencyWithCents(incomeDifference)}</span> per year.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-red-800/50 border border-red-600 text-red-300 p-4 rounded-lg flex items-center">
+                    <XCircle className="w-10 h-10 mr-3" />
+                    <div>
+                      <p className="font-semibold text-lg">Goal Not Met</p>
+                      <p>You are <span className="font-bold">{formatCurrencyWithCents(Math.abs(incomeDifference))}</span> short of your goal.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A reusable component for each portfolio item
+ */
+function PortfolioItem({ portfolio, onChange, onRemove, formatNumberInput }) { // Receive the prop
+  return (
+    <div className="bg-gray-700 p-4 rounded-lg border border-gray-600 transition-all hover:border-gray-500">
+      <div className="flex justify-between items-center mb-3">
+        <input
+          type="text"
+          value={portfolio.name}
+          onChange={(e) => onChange(portfolio.id, 'name', e.target.value)}
+          placeholder="Portfolio Name"
+          className="bg-transparent text-lg font-semibold text-white w-full focus:outline-none"
+        />
+        <button
+          onClick={() => onRemove(portfolio.id)}
+          className="text-gray-400 hover:text-red-500 transition duration-200"
+          title="Remove portfolio"
+        >
+          <Trash2 className="w-5 h-5" />
+        </button>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        {/* Amount Invested */}
+        <div>
+          <label htmlFor={`amount-${portfolio.id}`} className="block text-sm font-medium text-gray-300 mb-1">
+            Amount Invested
+          </label>
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <DollarSign className="w-5 h-5 text-gray-400" />
+            </div>
+            <input
+              type="text" // Changed from "number"
+              id={`amount-${portfolio.id}`}
+              value={formatNumberInput(portfolio.amount)} // Use formatter
+              onChange={(e) => onChange(portfolio.id, 'amount', e.target.value)}
+              className="w-full bg-gray-600 border border-gray-500 rounded-lg pl-10 pr-4 py-2 text-white placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="0"
+              min="0"
+            />
+          </div>
+        </div>
+        {/* Estimated Annual Return */}
+        <div>
+          <label htmlFor={`apr-${portfolio.id}`} className="block text-sm font-medium text-gray-300 mb-1">
+            Est. Annual Return (%)
+          </label>
+          <div className="relative">
+            <input
+              type="text" // Changed from "number"
+              id={`apr-${portfolio.id}`}
+              value={formatNumberInput(portfolio.apr)} // Use formatter
+              onChange={(e) => onChange(portfolio.id, 'apr', e.target.value)}
+              className="w-full bg-gray-600 border border-gray-500 rounded-lg pl-4 pr-10 py-2 text-white placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="0"
+              min="0"
+              // step="0.1" removed as it's for type="number"
+            />
+            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+              <span className="text-gray-400">%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A reusable KPI card for the summary
+ */
+function KpiCard({ title, value, icon }) {
+  return (
+    <div className="bg-gray-700 p-4 rounded-lg flex items-center justify-between border border-gray-600">
+      <div className="flex items-center">
+        <div className="p-2 bg-gray-800 rounded-full mr-3">
+          {icon}
+        </div>
+        <span className="text-gray-300">{title}</span>
+      </div>
+      <span className="text-xl font-semibold text-white">{value}</span>
+    </div>
+  );
+}
+
+
